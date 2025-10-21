@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Fuel Cell — Animated Demo</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  @font-face{
+    font-family: "InterVar";
+    src: local("Inter"), local("Arial");
+  }
+
+  :root{
+    --bg1: #eaf3ff;
+    --bg2: #fff9f0;
+    --primary: #2a69c7;
+    --accent: #ff6b35;
+    --electrode: #5b86b3;
+    --electrolyte: #f6e6b6;
+    --hydrogen: #6fb0ff;
+    --oxygen: #ff5b5b;
+    --electron: #023bff;
+    --text: #05203a;
+    --card-bg: rgba(255,255,255,0.9);
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: InterVar, "Poppins", Arial, sans-serif;
+    color:var(--text);
+    background: linear-gradient(135deg, var(--bg1) 0%, #f2f8ff 40%, #fffaf5 100%);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    padding: 28px;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 1200px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0.95));
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(20,40,80,0.08);
+    display: grid;
+    grid-template-columns: 1fr 520px;
+    gap: 28px;
+    padding: 28px;
+    align-items: center;
+  }
+
+  /* Left column: text */
+  .info {
+    padding: 6px 10px;
+  }
+
+  h1{
+    margin:0 0 8px 0;
+    font-size: clamp(28px, 3.4vw, 36px);
+    color: #05203a;
+    letter-spacing: -0.4px;
+  }
+
+  .lead {
+    font-size: clamp(16px, 1.8vw, 18px);
+    margin: 0 0 18px 0;
+    line-height:1.6;
+    color: #07304a;
+  }
+
+  ul.bullets{
+    margin: 12px 0 14px 0;
+    padding-left: 18px;
+    color:#0b3a55;
+    line-height:1.55;
+    font-size: 15px;
+  }
+
+  .controls {
+    display:flex;
+    gap:12px;
+    align-items:center;
+    margin-top: 18px;
+  }
+
+  .btn {
+    background: linear-gradient(180deg,#ffffff,#e9f0ff);
+    border: 2px solid var(--primary);
+    color: var(--primary);
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-weight:700;
+    cursor: pointer;
+    box-shadow: 0 6px 14px rgba(42,105,199,0.15);
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+  }
+
+  .btn.secondary {
+    background: transparent;
+    border-color: rgba(5,32,58,0.08);
+    color: #07304a;
+    box-shadow: none;
+    font-weight:600;
+  }
+
+  .small {
+    font-size: 13px;
+    opacity:0.85;
+  }
+
+  /* Right column: animation card */
+  .card {
+    background: var(--card-bg);
+    border-radius:12px;
+    padding: 20px;
+    min-height: 520px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+  }
+
+  /* drawing area */
+  .stage {
+    width: 420px;
+    height: 520px;
+    position: relative;
+  }
+
+  /* Top: bulb and wires */
+  .bulb-wrap{
+    position:absolute;
+    left:50%;
+    transform: translateX(-50%);
+    top:18px;
+    width:110px;
+    height:110px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .wire-path{
+    position:absolute;
+    width: 220px;
+    height: 100px;
+    top: 28px;
+    left: calc(50% - 110px);
+    pointer-events:none;
+  }
+
+  /* simple stylized bulb */
+  .bulb {
+    width:48px;
+    height:66px;
+    border-radius: 28px 28px 16px 16px;
+    background: linear-gradient(180deg,#fff8e6,#fff1c4);
+    border:3px solid #555;
+    box-shadow: 0 6px 18px rgba(255,170,80,0.08);
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:40;
+  }
+
+  .filament {
+    width:20px;
+    height:20px;
+    background: #ffcc00;
+    border-radius:50%;
+    box-shadow: 0 0 28px 14px rgba(255,210,60,0);
+    opacity:0.0;
+    transition: all 220ms ease;
+  }
+
+  .bulb.on .filament {
+    opacity:1;
+    box-shadow: 0 0 48px 26px rgba(255,210,60,0.95);
+  }
+
+  /* wires with small electrons on top */
+  .wire {
+    position:absolute;
+    width:6px;
+    height:6px;
+    background:var(--primary);
+    border-radius:3px;
+    box-shadow: 0 0 0 3px rgba(42,105,199,0.08);
+  }
+
+  /* the cell body (center) */
+  .cell {
+    width: 260px;
+    height: 360px;
+    border-radius: 12px;
+    background: linear-gradient(180deg,#d9eaff 0%, #c8ddf7 100%);
+    border: 8px solid #3b72b5;
+    position: absolute;
+    left:50%;
+    transform:translateX(-50%);
+    top:120px;
+    box-shadow: 0 12px 30px rgba(20,40,80,0.06);
+    display:block;
+    z-index:20;
+  }
+
+  /* inner electrodes and electrolyte */
+  .electrode.left,
+  .electrode.right {
+    width:42%;
+    height:100%;
+    position:absolute;
+    top:0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.04) 0px, rgba(0,0,0,0.04) 2px,
+      rgba(255,255,255,0.02) 2px, rgba(255,255,255,0.02) 6px
+    );
+  }
+  .electrode.left{ left:0; border-right:3px solid rgba(0,0,0,0.06) }
+  .electrode.right{ right:0; border-left:3px solid rgba(0,0,0,0.06) }
+
+  .electrolyte {
+    width:16%;
+    height:100%;
+    background: var(--electrolyte);
+    position:absolute;
+    left:42%;
+    top:0;
+    border-left:2px dashed rgba(170,110,20,0.12);
+    border-right:2px dashed rgba(170,110,20,0.12);
+    z-index:22;
+  }
+
+  /* left and right ports */
+  .port {
+    position:absolute;
+    width:110px;
+    height:12px;
+    background: linear-gradient(90deg, #2b6fb2, #6fa8ff);
+    border-radius:8px;
+    top: 170px;
+    z-index:18;
+  }
+  .port.left{ left: 28px; transform: translateX(-100%); }
+  .port.right{ right: 28px; transform: translateX(100%); }
+
+  .port.top-left{ top:120px; left: 28px; transform: translateX(-100%); }
+  .port.bot-left { top:230px; left: 28px; transform: translateX(-100%); }
+  .port.top-right{ top:120px; right: 28px; transform: translateX(100%); }
+  .port.bot-right{ top:230px; right: 28px; transform: translateX(100%); }
+
+  /* atoms: hydrogen (small blue) and oxygen (red) */
+  .atom {
+    position:absolute;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:white;
+    font-weight:700;
+    font-size:12px;
+    z-index:30;
+    box-shadow: 0 6px 18px rgba(20,40,80,0.06);
+  }
+
+  .atom.h { width:28px; height:28px; background:var(--hydrogen); left:40px; top:210px; }
+  .atom.h:nth-child(1){ transform: translate(-8px,-6px) }
+  .atom.h.small { width:20px; height:20px; font-size:11px; }
+
+  .atom.o { width:36px; height:36px; background:var(--oxygen); right:40px; top:200px; }
+
+  /* electrons stream (small blue dots along a path toward the bulb) */
+  .electron-dot {
+    position:absolute;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:var(--electron);
+    box-shadow: 0 8px 18px rgba(2,59,255,0.12);
+    z-index:45;
+  }
+
+  /* electron animation path is simulated with keyframes for a few dots */
+  @keyframes electronA {
+    0%{ transform: translate(-18px, 220px) }
+    25%{ transform: translate(10px, 150px) scale(0.95) }
+    50%{ transform: translate(40px, 90px) }
+    75%{ transform: translate(90px, 56px) }
+    100%{ transform: translate(130px, 36px) }
+  }
+  @keyframes electronB {
+    0%{ transform: translate(-28px, 240px) }
+    25%{ transform: translate(0px, 168px) scale(0.95) }
+    50%{ transform: translate(30px, 102px) }
+    75%{ transform: translate(75px, 66px) }
+    100%{ transform: translate(120px, 46px) }
+  }
+  @keyframes electronC {
+    0%{ transform: translate(-38px, 260px) }
+    25%{ transform: translate(-12px, 184px) scale(0.95) }
+    50%{ transform: translate(10px, 120px) }
+    75%{ transform: translate(60px, 86px) }
+    100%{ transform: translate(110px, 66px) }
+  }
+
+  /* loop, smooth timing */
+  .electron-dot.a{ left: calc(50% - 130px); top: 270px; animation: electronA 3s linear infinite; }
+  .electron-dot.b{ left: calc(50% - 130px); top: 270px; animation: electronB 3s linear infinite 0.5s; }
+  .electron-dot.c{ left: calc(50% - 130px); top: 270px; animation: electronC 3s linear infinite 1s; }
+
+  /* electrons on outer right back to cell to represent complete circuit */
+  .wire-connector {
+    position:absolute;
+    z-index:10;
+    left:50%;
+    transform:translateX(-50%);
+    top:80px;
+    width: 220px;
+    height: 120px;
+    pointer-events:none;
+  }
+
+  /* small nodes on the wires */
+  .node {
+    position:absolute;
+    width:8px;
+    height:8px;
+    border-radius:4px;
+    background: var(--primary);
+    border:2px solid white;
+    box-shadow: 0 3px 8px rgba(42,105,199,0.15);
+    z-index:50;
+  }
+  .node.n1 { left: calc(50% - 110px); top: 42px; }
+  .node.n2 { left: calc(50% - 40px); top: 24px; }
+  .node.n3 { left: calc(50% + 30px); top: 24px; }
+  .node.n4 { left: calc(50% + 100px); top: 42px; }
+
+  /* water bubbles: appear near right electrode bottom and float down/out */
+  .water {
+    position:absolute;
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background: rgba(0,160,255,0.85);
+    right: 76px;
+    bottom: 56px;
+    z-index: 28;
+    opacity:0;
+    transform: translateY(0) scale(0.9);
+    box-shadow: 0 10px 24px rgba(0,140,220,0.12), inset 0 -6px 8px rgba(255,255,255,0.2);
+    animation: waterPop 4s ease-in-out infinite;
+  }
+  .water::before, .water::after {
+    content:"";
+    position:absolute;
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    background: rgba(0,160,255,0.9);
+    top: -6px;
+    left: -10px;
+    transform: rotate(-12deg);
+  }
+  .water::after { left: 20px; top: -4px; transform: rotate(18deg); }
+
+  @keyframes waterPop{
+    0%{ opacity:0; transform: translateY(0) scale(0.6) }
+    18%{ opacity:1; transform: translateY(-8px) scale(1) }
+    45%{ opacity:1; transform: translateY(-36px) scale(1.05) }
+    80%{ opacity:0.4; transform: translateY(-64px) scale(1.05) }
+    100%{ opacity:0; transform: translateY(-86px) scale(0.95) }
+  }
+
+  /* paused state: stop CSS animations by using animation-play-state */
+  .paused .electron-dot.a,
+  .paused .electron-dot.b,
+  .paused .electron-dot.c,
+  .paused .water{
+    animation-play-state: paused !important;
+  }
+
+  /* paused also reduce bulb brightness */
+  .paused .bulb .filament {
+    opacity: 0;
+    box-shadow: none;
+  }
+
+  /* labels */
+  .label {
+    position:absolute;
+    background: rgba(255,255,255,0.92);
+    padding:6px 10px;
+    border-radius:8px;
+    font-size:13px;
+    color:#053047;
+    border:1px solid rgba(5,32,58,0.06);
+    z-index:60;
+    font-weight:700;
+    box-shadow: 0 8px 20px rgba(8,26,44,0.04);
+  }
+  .label.hyd { left: -150px; top: 190px; width:130px; text-align:left;}
+  .label.oxy { right: -150px; top: 190px; width:130px; text-align:right;}
+  .label.electrolyte { left: calc(50% - 36px); top: 232px; transform: translateX(-50%); width:120px; text-align:center; background: #fff7d9; border-color: rgba(170,110,20,0.12) }
+  .label.water-out { right: -150px; bottom: 120px; width:140px; text-align:right; }
+
+  /* small responsive tweaks */
+  @media (max-width: 980px){
+    .page{ grid-template-columns: 1fr; padding:18px; gap:18px; }
+    .card{ min-height:480px; order: -1; }
+    .stage{ transform:scale(0.92); transform-origin:center top; }
+    .label.hyd{ left:8px; top:70px; transform:none; width:auto; text-align:left; }
+    .label.oxy{ right:8px; top:70px; transform:none; width:auto; text-align:right; }
+    .label.water-out{ right:8px; bottom: 200px; transform:none; }
+  }
+
+  @media (max-width:480px){
+    .stage{ transform:scale(0.86); }
+    .card{ min-height:420px; padding:14px; }
+    .lead{ font-size:15px }
+  }
+</style>
+</head>
+<body>
+  <div class="page" id="page">
+    <!-- LEFT: Info / Text -->
+    <div class="info" aria-hidden="false">
+      <h1>Fuel Cell</h1>
+      <p class="lead">
+        A fuel cell converts chemical energy into electrical energy through the oxidation of hydrogen —
+        producing water as the only emission. Fuel cells are quieter and more efficient than conventional systems,
+        but require advances in materials and hydrogen logistics for widespread commercial use.
+      </p>
+
+      <ul class="bullets">
+        <li><strong>Electrodes:</strong> Hydrogen (−) and Oxygen (+) supply reactants to the cell.</li>
+        <li><strong>Electrolyte:</strong> Separates electrodes and allows ion transfer.</li>
+        <li><strong>Emission:</strong> Only water (H₂O) — no CO₂.</li>
+        <li><strong>Pros/Cons:</strong> Efficient & quiet; challenges in hydrogen storage & materials.</li>
+      </ul>
+
+      <div class="controls" role="region" aria-label="Animation controls">
+        <button class="btn" id="playPauseBtn" aria-pressed="false" title="Pause animation">
+          <svg id="iconPlay" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M8 5v14l11-7L8 5z" fill="currentColor"></path>
+          </svg>
+          <span id="btnText">Pause</span>
+        </button>
+
+        <button class="btn secondary" id="resetBtn" title="Reset">
+          Reset
+        </button>
+
+        <div style="margin-left:auto; text-align:right;">
+          <div class="small">Looping animation — play / pause as needed</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Animation -->
+    <div class="card" id="card" aria-hidden="false">
+      <div class="stage" id="stage" role="img" aria-label="Animated fuel cell diagram">
+        <!-- bulb & wires -->
+        <div class="bulb-wrap" aria-hidden="true">
+          <div class="wire-path" aria-hidden="true">
+            <!-- decorative bezier-like wire (visual only) -->
+            <svg width="100%" height="100%" viewBox="0 0 220 100" preserveAspectRatio="none">
+              <path d="M6 80 C40 80, 60 30, 110 30 C160 30, 180 80, 214 80"
+                stroke="#0046cc" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="node n1" aria-hidden="true"></div>
+          <div class="node n2" aria-hidden="true"></div>
+          <div class="node n3" aria-hidden="true"></div>
+          <div class="node n4" aria-hidden="true"></div>
+
+          <div class="bulb" id="bulb" aria-hidden="true">
+            <div class="filament" id="filament" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- the cell body -->
+        <div class="cell" aria-hidden="true">
+          <div class="electrode left" aria-hidden="true"></div>
+          <div class="electrolyte" aria-hidden="true"></div>
+          <div class="electrode right" aria-hidden="true"></div>
+        </div>
+
+        <!-- ports -->
+        <div class="port top-left" aria-hidden="true"></div>
+        <div class="port bot-left" aria-hidden="true"></div>
+        <div class="port top-right" aria-hidden="true"></div>
+        <div class="port bot-right" aria-hidden="true"></div>
+
+        <!-- atoms & molecules -->
+        <div class="atom h" id="h1" aria-hidden="true">H</div>
+        <div class="atom h small" id="h2" aria-hidden="true" style="left:72px; top:300px">H</div>
+        <div class="atom o" id="o1" aria-hidden="true">O</div>
+
+        <!-- electrons (moving dots) -->
+        <div class="electron-dot a" aria-hidden="true"></div>
+        <div class="electron-dot b" aria-hidden="true"></div>
+        <div class="electron-dot c" aria-hidden="true"></div>
+
+        <!-- water bubbles -->
+        <div class="water" id="water1" aria-hidden="true"></div>
+        <div class="water" id="water2" aria-hidden="true" style="right:100px; bottom:80px; animation-delay:1.6s;"></div>
+
+        <!-- labels -->
+        <div class="label hyd">Hydrogen Inlet (−)</div>
+        <div class="label oxy">Oxygen Inlet (+)</div>
+        <div class="label electrolyte">Electrolyte</div>
+        <div class="label water-out">Water Outlet (H₂O)</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  (function(){
+    // Elements
+    const page = document.getElementById('page');
+    const card = document.getElementById('card');
+    const stage = document.getElementById('stage');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const btnText = document.getElementById('btnText');
+    const resetBtn = document.getElementById('resetBtn');
+    const bulb = document.getElementById('bulb');
+    const filament = document.getElementById('filament');
+    const pageEl = document.getElementById('page');
+
+    // state: playing by default
+    let playing = true;
+    // add top-level id/class to control paused state
+    const root = card; // we toggle class on the animation card
+
+    // start in "playing" -> bulb ON
+    root.classList.remove('paused');
+    bulb.classList.add('on');
+    playPauseBtn.setAttribute('aria-pressed', 'false');
+    btnText.textContent = 'Pause';
+
+    // Play / Pause toggle
+    function togglePlayPause(){
+      playing = !playing;
+      if(!playing){
+        // pause CSS animations
+        root.classList.add('paused');
+        bulb.classList.remove('on');
+        playPauseBtn.setAttribute('aria-pressed', 'true');
+        btnText.textContent = 'Play';
+      } else {
+        // resume
+        root.classList.remove('paused');
+        bulb.classList.add('on');
+        playPauseBtn.setAttribute('aria-pressed', 'false');
+        btnText.textContent = 'Pause';
+      }
+    }
+
+    playPauseBtn.addEventListener('click', togglePlayPause);
+
+    // Reset button: briefly pause and restart animations to initial offset
+    resetBtn.addEventListener('click', function(){
+      // pause, then force reflow to restart CSS animations
+      const wasPlaying = playing;
+      if(wasPlaying) togglePlayPause();
+      // force reflow by toggling a class
+      void stage.offsetWidth;
+      // restart by toggling off paused
+      if(wasPlaying) togglePlayPause();
+    });
+
+    // Accessibility: allow space/enter on button
+    playPauseBtn.addEventListener('keyup', function(e){
+      if(e.key === ' ' || e.key === 'Enter') togglePlayPause();
+    });
+
+    // make bulb glow fully ON at specific phase moments — we use a looped timing to
+    // create a pulsing "bright on" for every electron cycle. This is visual polish only.
+    // We animate filament brightness using JS to match electron loop timing.
+    let startTime = performance.now();
+
+    function animateFilament(now){
+      // we'll make filament full-on at periodic intervals (matching electrons animation length 3000ms)
+      const elapsed = (now - startTime) % 3000; // 3s loop
+      // when elapsed between 900ms and 1800ms -> fully ON (these numbers chosen for visual sync)
+      if( !root.classList.contains('paused') ){
+        if(elapsed > 900 && elapsed < 1800){
+          filament.style.opacity = 1;
+          filament.style.boxShadow = '0 0 48px 26px rgba(255,210,60,0.95)';
+        } else {
+          filament.style.opacity = 1; // keep ON but less intense to appear "fully on" overall
+          filament.style.boxShadow = '0 0 36px 18px rgba(255,210,60,0.75)';
+        }
+      } else {
+        // when paused, turn off filament completely
+        filament.style.opacity = 0;
+        filament.style.boxShadow = 'none';
+      }
+      requestAnimationFrame(animateFilament);
+    }
+    requestAnimationFrame(animateFilament);
+
+    // For better realism: small movement of atoms to simulate diffusion (JS-driven)
+    const h1 = document.getElementById('h1');
+    const h2 = document.getElementById('h2');
+    const o1 = document.getElementById('o1');
+    const water1 = document.getElementById('water1');
+    const water2 = document.getElementById('water2');
+
+    function atomMotion(){
+      const t = Date.now() / 1000;
+      if(!root.classList.contains('paused')){
+        // hydrogen left side small bobbing
+        h1.style.left = (40 + Math.sin(t*2.2)*6) + 'px';
+        h1.style.top  = (210 + Math.cos(t*2.2)*8) + 'px';
+        h2.style.left = (72 + Math.sin(t*1.6 + 0.8)*7) + 'px';
+        h2.style.top  = (300 + Math.cos(t*1.6 + 0.8)*6) + 'px';
+        // oxygen right side small bobbing
+        o1.style.right = (40 + Math.cos(t*2.0)*8) + 'px';
+        o1.style.top   = (200 + Math.sin(t*2.0)*6) + 'px';
+        // water bubble offsets (slight horizontal jitter to avoid mechanical repetition)
+        water1.style.right = (76 + Math.cos(t*0.9)*6) + 'px';
+        water2.style.right = (100 + Math.cos(t*0.9 + 1.2)*6) + 'px';
+      }
+      requestAnimationFrame(atomMotion);
+    }
+    requestAnimationFrame(atomMotion);
+
+    // Ensure animations resume after visibility change
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState === 'visible' && !root.classList.contains('paused')){
+        startTime = performance.now();
+      }
+    });
+
+    // Make Play/Pause toggling responsive to double-click on stage
+    stage.addEventListener('dblclick', togglePlayPause);
+
+    // Keyboard shortcuts: Space toggles play/pause
+    window.addEventListener('keydown', function(e){
+      if(e.code === 'Space' && !(document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) ){
+        e.preventDefault();
+        togglePlayPause();
+      }
+    });
+
+    // initial aria and focus
+    playPauseBtn.setAttribute('aria-label','Play or pause the fuel cell animation');
+
+  })();
+</script>
+</body>
+</html>
